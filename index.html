@@ -14,28 +14,70 @@ h2{font-size:1rem;margin:2rem 0 0;border-bottom:2px solid var(--ink)}
 article{padding:.8rem 0;border-bottom:1px solid var(--line)}
 a{color:var(--link);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 a:hover{text-decoration:underline}
+.author{display:flex;align-items:center;gap:.6rem;margin:.8rem 0}
+.author img{width:3rem;height:3rem;border-radius:50%}
+nav{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem}
+button{font:inherit;font-size:.9rem;padding:.3rem .7rem;border:1px solid var(--line);border-radius:1rem;background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .exploited{color:var(--alert);font-weight:600}
 </style>
 </head>
 <body>
 <h1>Security Wire</h1>
+<div class="author"><img src="avatar.jpg" alt="Profile picture of Amadeus313"><strong>Amadeus313</strong></div>
 <p id="status">Loading news…</p>
+<nav id="tags" aria-label="Filter news"></nav>
 <main id="list"></main>
 <script>
 function el(tag, text, parent){const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e}
 const status=document.getElementById('status'), list=document.getElementById('list');
-fetch('news.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(data=>{
-  status.textContent='Last updated '+new Date(data.updated).toLocaleString();
+// Tags are matched from headline keywords; edit these to tune them.
+const RULES={
+  'Vulnerabilities':/CVE-\d|vulnerabilit|\bflaws?\b|zero[- ]day|0-day|\bpatch|\bbugs?\b|\bRCE\b/i,
+  'AI related':/\bAI\b|artificial intelligence|\bLLMs?\b|deepfake|ChatGPT|OpenAI|Anthropic|Claude|Gemini|Copilot|prompt injection/i,
+  'Malware and ransomware':/malware|ransomware|trojan|botnet|spyware|stealer|backdoor|\bworm\b/i,
+  'Breaches':/breach|\bleak|stolen|exposed data|data theft/i,
+  'Reports':/\breport\b|research|study|survey|analysis|\btrends\b/i
+};
+const STOP=new Set('this that with from after over into your have says more than will about their them what when security cyber attack attacks hackers new data flaw flaws vulnerability critical'.split(' '));
+const words=t=>new Set((t.toLowerCase().match(/[a-z0-9-]{4,}/g)||[]).filter(w=>!STOP.has(w)));
+// Trending: another source ran a similar headline within the last 3 days.
+function markTrending(items){
+  const recent=items.filter(n=>n.source!=='CISA KEV'&&Date.now()-new Date(n.date)<3*864e5).map(n=>[n,words(n.title)]);
+  for(const [n,w] of recent)
+    n.trending=recent.some(([m,v])=>m.source!==n.source&&[...w].filter(x=>v.has(x)).length>=3);
+}
+function tagsOf(n){
+  const t=Object.keys(RULES).filter(k=>RULES[k].test(n.title));
+  if(n.exploited)t.unshift('Actively exploited');
+  if(n.exploited&&!t.includes('Vulnerabilities'))t.push('Vulnerabilities');
+  if(n.trending)t.unshift('Trending');
+  return t;
+}
+let items=[];
+function show(tag){
+  for(const b of document.querySelectorAll('#tags button'))b.setAttribute('aria-pressed',b.textContent===tag);
+  list.textContent='';
   let day='';
-  for(const n of data.items){
+  const found=items.filter(n=>tag==='All'||n.tags.includes(tag));
+  if(!found.length)el('p','No stories with this tag right now.',list);
+  for(const n of found){
     const d=new Date(n.date).toLocaleDateString(undefined,{dateStyle:'full'});
     if(d!==day){day=d;el('h2',d,list)}
     const a=el('article','',list);
     const link=el('a',n.title,a);
     if(/^https?:\/\//.test(n.link)){link.href=n.link;link.rel='noopener';link.target='_blank'}
-    const meta=el('p',n.source,a);
-    if(n.exploited){el('span',', actively exploited vulnerability',meta).className='exploited'}
+    el('p',[n.source,...n.tags].join(', '),a).className=n.exploited?'exploited':'';
   }
+}
+fetch('news.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(data=>{
+  status.textContent='Last updated '+new Date(data.updated).toLocaleString();
+  items=data.items;
+  markTrending(items);
+  for(const n of items)n.tags=tagsOf(n);
+  for(const t of ['All','Trending','Vulnerabilities','Actively exploited','AI related','Malware and ransomware','Breaches','Reports'])
+    el('button',t,document.getElementById('tags')).onclick=()=>show(t);
+  show('All');
 }).catch(()=>{status.textContent='The news could not be loaded. Please refresh in a few minutes.'});
 </script>
 </body>
