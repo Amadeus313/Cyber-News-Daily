@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security Wire: cybersecurity news</title>
+<style>
+:root{color-scheme:light dark;--bg:#f7f9fb;--ink:#14202b;--muted:#566573;--line:#d5dde5;--link:#0b5394;--alert:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101a24;--ink:#e6edf3;--muted:#9fb0bf;--line:#2a3947;--link:#8cc4ff;--alert:#ff8a80}}
+body{margin:0 auto;max-width:44rem;padding:1.5rem 1rem;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+h1{margin:0;font-size:1.8rem}
+p{margin:.25rem 0;color:var(--muted);font-size:.9rem}
+h2{font-size:1rem;margin:2rem 0 0;border-bottom:2px solid var(--ink)}
+article{padding:.8rem 0;border-bottom:1px solid var(--line)}
+a{color:var(--link);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+a:hover{text-decoration:underline}
+.exploited{color:var(--alert);font-weight:600}
+</style>
+</head>
+<body>
+<h1>Security Wire</h1>
+<p id="status">Loading news…</p>
+<main id="list"></main>
+<script>
+function el(tag, text, parent){const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e}
+const status=document.getElementById('status'), list=document.getElementById('list');
+fetch('news.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(data=>{
+  status.textContent='Last updated '+new Date(data.updated).toLocaleString();
+  let day='';
+  for(const n of data.items){
+    const d=new Date(n.date).toLocaleDateString(undefined,{dateStyle:'full'});
+    if(d!==day){day=d;el('h2',d,list)}
+    const a=el('article','',list);
+    const link=el('a',n.title,a);
+    if(/^https?:\/\//.test(n.link)){link.href=n.link;link.rel='noopener';link.target='_blank'}
+    const meta=el('p',n.source,a);
+    if(n.exploited){el('span',', actively exploited vulnerability',meta).className='exploited'}
+  }
+}).catch(()=>{status.textContent='The news could not be loaded. Please refresh in a few minutes.'});
+</script>
+</body>
+</html>
