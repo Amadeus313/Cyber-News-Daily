@@ -19,14 +19,3 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - id: pages
-        uses: actions/configure-pages@v5
-      - run: python3 fetch.py
-        env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
-      - run: mkdir site && cp index.html news.json avatar.jpg site/
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v4- run: mkdir site && cp index.html news.json avatar.jpg site/
